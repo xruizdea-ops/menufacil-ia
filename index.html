@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+<title>MenúFácil IA</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: { sans: ['-apple-system','BlinkMacSystemFont','Segoe UI','Roboto','Helvetica','Arial','sans-serif'] },
+        colors: {
+          cream: '#FAF8F5',
+          sage: { 50:'#F3F5EE', 100:'#E6EBDA', 200:'#CFD9B8', 300:'#B3C291', 400:'#94A86C', 500:'#78924F', 600:'#627B3E', 700:'#4D6131', 800:'#3C4C27', 900:'#2E3B1F' },
+          terracotta: { 50:'#FBF2EC', 100:'#F6E3D4', 200:'#EBC6A7', 300:'#DFA878', 400:'#D28C54', 500:'#C07541', 600:'#A25F33', 700:'#7E4A28' }
+        },
+        keyframes: {
+          spin: { to: { transform: 'rotate(360deg)' } },
+          fadein: { from: { opacity: 0, transform: 'translateY(6px)' }, to: { opacity: 1, transform: 'translateY(0)' } },
+          slideup: { from: { transform: 'translateY(100%)' }, to: { transform: 'translateY(0)' } }
+        },
+        animation: {
+          spin: 'spin 0.8s linear infinite',
+          fadein: 'fadein 0.25s ease-out',
+          slideup: 'slideup 0.25s ease-out'
+        }
+      }
+    }
+  };
+</script>
+<style>
+  html, body { background: #FAF8F5; overscroll-behavior-y: none; }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-thumb { background: #CFD9B8; border-radius: 999px; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+</style>
+</head>
+<body class="font-sans text-stone-800">
+<div id="root"></div>
+
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useRef, useMemo, useCallback } = React;
+
+/* ---------------------------------- Iconos (estilo trazo, sin librería externa) ---------------------------------- */
+function Icon({ path, size = 20, className = "", strokeWidth = 2, viewBox = "0 0 24 24" }) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox={viewBox} fill="none"
+      stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round"
+      className={className} dangerouslySetInnerHTML={{ __html: path }} />
+  );
+}
+const ICONS = {
+  chefHat: '<path d="M6 13.87A4 4 0 0 1 7.41 6a5.11 5.11 0 0 1 1.05-1.54 5 5 0 0 1 7.08 0A5.11 5.11 0 0 1 16.59 6 4 4 0 0 1 18 13.87V21H6Z"/><line x1="6" y1="17" x2="18" y2="17"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>',
+  chevronDown: '<path d="m6 9 6 6 6-6"/>',
+  chevronUp: '<path d="m18 15-6-6-6 6"/>',
+  plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+  minus: '<path d="M5 12h14"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  coin: '<circle cx="12" cy="12" r="9"/><path d="M14.8 9.2a2.5 2.5 0 0 0-2.3-1.2c-1.5 0-2.5.9-2.5 2s1 1.6 2.5 2 2.5.9 2.5 2-1 2-2.5 2a2.5 2.5 0 0 1-2.3-1.2"/><path d="M12 6.5v11"/>',
+  leaf: '<path d="M11 20A7 7 0 0 1 4 13c0-4 3-9 9-11 1 5 4 7 4 11a7 7 0 0 1-6 7Z"/><path d="M12 13c-1.5-1.5-3-3-3-6"/>',
+  refresh: '<path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/>',
+  book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  cart: '<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 2-1.58l1.65-7.42H5.12"/>',
+  copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  whatsapp: '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5Z"/>',
+  alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  loader: '<line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="7.76" y2="7.76"/><line x1="16.24" y1="16.24" x2="19.07" y2="19.07"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/><line x1="4.93" y1="19.07" x2="7.76" y2="16.24"/><line x1="16.24" y1="7.76" x2="19.07" y2="4.93"/>',
+  utensils: '<path d="M3 2v7c0 1.1.9 2 2 2h2a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 7 0 0 0-5 7v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
+  calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
+  save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+  sparkle: '<path d="M12 3v3"/><path d="M12 18v3"/><path d="M3 12h3"/><path d="M18 12h3"/><path d="m5.6 5.6 2.1 2.1"/><path d="m16.3 16.3 2.1 2.1"/><path d="m5.6 18.4 2.1-2.1"/><path d="m16.3 7.7 2.1-2.1"/><circle cx="12" cy="12" r="2.2"/>'
+};
+const Ico = (name, props) => <Icon path={ICONS[name]} {...props} />;
+
+/* ---------------------------------- Datos de referencia ---------------------------------- */
+const PREFERENCIAS_DISPONIBLES = ["Sin gluten", "Sin lactosa", "Vegetariano", "Alto en proteína", "Económico", "Cocina mediterránea"];
+const SECCION_EMOJI = { "Frutería y verdulería": "🥬", "Carnicería y pescadería": "🍗", "Lácteos y huevos": "🥚", "Despensa y varios": "🧺" };
+const STORAGE_KEY = "menufacil-ia-estado-v1";
+
+/* ---------------------------------- Menú y recetas precargados ---------------------------------- */
+function dish(nombre, tiempo, coste, aprovecha) { return { nombre, tiempo, coste, aprovecha: aprovecha || null }; }
+
+const MENU_INICIAL = {
+  dias: [
+    { dia: "Lunes", comida: dish("Lentejas estofadas con verduras", 40, 1.2), cena: dish("Tortilla de patatas con calabacín", 25, 1.5) },
+    { dia: "Martes", comida: dish("Pollo al ajillo con arroz", 35, 1.8), cena: dish("Crema de calabacín y puerro", 20, 0.9, "Aprovecha el calabacín") },
+    { dia: "Miércoles", comida: dish("Arroz con pollo y pimientos", 30, 1.6, "Aprovecha el pollo"), cena: dish("Ensalada de garbanzos con atún", 15, 1.3) },
+    { dia: "Jueves", comida: dish("Merluza a la plancha con pisto", 25, 2.5), cena: dish("Huevos rellenos con atún", 20, 1.1) },
+    { dia: "Viernes", comida: dish("Pasta con salsa de tomate y atún", 20, 1.0), cena: dish("Pizza casera de verduras", 35, 1.7) },
+    { dia: "Sábado", comida: dish("Paella de verduras", 45, 1.9), cena: dish("Croquetas de jamón caseras", 40, 1.4) },
+    { dia: "Domingo", comida: dish("Cocido madrileño", 90, 2.8), cena: dish("Tostas de aguacate y huevo", 15, 1.2) }
+  ],
+  listaCompra: [
+    { seccion: "Frutería y verdulería", items: [
+      { nombre: "Calabacín", cantidad: "1.5 unidades", yaEnCasa: true },
+      { nombre: "Puerro", cantidad: "2 unidades", yaEnCasa: false },
+      { nombre: "Pimiento rojo y verde", cantidad: "3 unidades", yaEnCasa: false },
+      { nombre: "Tomate maduro", cantidad: "1 kg", yaEnCasa: false },
+      { nombre: "Cebolla", cantidad: "4 unidades", yaEnCasa: false },
+      { nombre: "Ajo", cantidad: "1 cabeza", yaEnCasa: false },
+      { nombre: "Zanahoria", cantidad: "500 g", yaEnCasa: false },
+      { nombre: "Aguacate", cantidad: "2 unidades", yaEnCasa: false },
+      { nombre: "Verduras variadas para paella", cantidad: "400 g", yaEnCasa: false }
+    ]},
+    { seccion: "Carnicería y pescadería", items: [
+      { nombre: "Pechuga de pollo", cantidad: "800 g", yaEnCasa: true },
+      { nombre: "Merluza en lomos", cantidad: "600 g", yaEnCasa: false },
+      { nombre: "Jamón cocido en taquitos", cantidad: "200 g", yaEnCasa: false }
+    ]},
+    { seccion: "Lácteos y huevos", items: [
+      { nombre: "Huevos", cantidad: "12 unidades", yaEnCasa: true },
+      { nombre: "Queso rallado", cantidad: "200 g", yaEnCasa: false },
+      { nombre: "Leche", cantidad: "500 ml", yaEnCasa: false }
+    ]},
+    { seccion: "Despensa y varios", items: [
+      { nombre: "Arroz", cantidad: "1 kg", yaEnCasa: true },
+      { nombre: "Lentejas", cantidad: "400 g", yaEnCasa: false },
+      { nombre: "Garbanzos cocidos", cantidad: "1 bote", yaEnCasa: false },
+      { nombre: "Atún en conserva", cantidad: "3 latas", yaEnCasa: false },
+      { nombre: "Pasta corta", cantidad: "500 g", yaEnCasa: false },
+      { nombre: "Masa de pizza o harina", cantidad: "1 unidad", yaEnCasa: false },
+      { nombre: "Pan tostado", cantidad: "1 paquete", yaEnCasa: false }
+    ]}
+  ]
+};
+
+const RECETAS_INICIALES = {
+  "0-cena": {
+    comensales: 4,
+    nombre: "Tortilla de patatas con calabacín",
+    tiempoPrepActivo: 20, tiempoCoccion: 10,
+    utensilios: ["Sartén antiadherente 24 cm", "Bol grande", "Plato para voltear"],
+    ingredientes: [
+      { nombre: "Patatas", cantidad: "600 g" },
+      { nombre: "Calabacín", cantidad: "1 unidad (unos 200 g)" },
+      { nombre: "Huevos", cantidad: "6 unidades" },
+      { nombre: "Cebolla", cantidad: "1 unidad pequeña" },
+      { nombre: "Aceite de oliva", cantidad: "150 ml (para freír)" },
+      { nombre: "Sal", cantidad: "al gusto" }
+    ],
+    pasos: [
+      "Pela y corta las patatas en láminas finas; corta el calabacín y la cebolla en dados pequeños.",
+      "Fríe las patatas, el calabacín y la cebolla en abundante aceite a fuego medio-bajo durante 15-18 minutos, hasta que estén tiernos sin dorarse.",
+      "Escurre bien el aceite y mezcla las verduras con los huevos batidos y sal en un bol; deja reposar 2 minutos.",
+      "Cuaja la mezcla en una sartén engrasada a fuego medio durante 3-4 minutos por cada lado, volteando con ayuda de un plato."
+    ],
+    consejo: "Se conserva en la nevera hasta 3 días en un recipiente cerrado; para que quede jugosa, no la cuajes del todo en el segundo lado."
+  },
+  "1-comida": {
+    comensales: 4,
+    nombre: "Pollo al ajillo con arroz",
+    tiempoPrepActivo: 15, tiempoCoccion: 25,
+    utensilios: ["Sartén grande o cazuela baja", "Cazo para el arroz"],
+    ingredientes: [
+      { nombre: "Pechuga de pollo troceada", cantidad: "600 g" },
+      { nombre: "Ajo", cantidad: "6 dientes" },
+      { nombre: "Vino blanco", cantidad: "100 ml" },
+      { nombre: "Arroz", cantidad: "320 g" },
+      { nombre: "Laurel", cantidad: "1 hoja" },
+      { nombre: "Aceite de oliva", cantidad: "3 cucharadas" },
+      { nombre: "Perejil fresco", cantidad: "al gusto" },
+      { nombre: "Sal y pimienta", cantidad: "al gusto" }
+    ],
+    pasos: [
+      "Salpimienta el pollo y dóralo en aceite caliente durante 5-6 minutos; resérvalo.",
+      "En el mismo aceite, dora los ajos laminados y el laurel a fuego suave sin que se quemen.",
+      "Devuelve el pollo a la sartén, añade el vino blanco y deja reducir 2 minutos.",
+      "Aparte, cuece el arroz en agua con sal según el tiempo del paquete (18-20 minutos) y escúrrelo.",
+      "Sirve el pollo al ajillo con su jugo sobre el arroz y espolvorea perejil picado."
+    ],
+    consejo: "Reutiliza el pollo sobrante para el arroz con pollo y pimientos del miércoles, así ahorras tiempo de cocinado."
+  }
+};
+
+const SETTINGS_INICIALES = {
+  comensales: 4,
+  presupuesto: 60,
+  tiempoMax: "30",
+  preferencias: ["Cocina mediterránea"],
+  nevera: "4 huevos, medio calabacín, arroz, pechuga de pollo",
+  incluirDesayunos: false
+};
+
+function estadoInicial() {
+  return {
+    settings: SETTINGS_INICIALES,
+    menu: MENU_INICIAL,
+    recetas: RECETAS_INICIALES,
+    comprados: {}
+  };
+}
+
+/* ---------------------------------- Utilidades ---------------------------------- */
+function cargarEstado() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return estadoInicial();
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.menu || !parsed.settings) return estadoInicial();
+    return { ...estadoInicial(), ...parsed };
+  } catch (e) {
+    return estadoInicial();
+  }
+}
+function guardarEstado(estado) {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(estado)); } catch (e) { /* almacenamiento no disponible */ }
+}
+
+/* Llama a uno de nuestros propios endpoints serverless (/api/...), nunca a Anthropic directamente */
+async function llamarIA(endpoint, payload) {
+  let res;
+  try {
+    res = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+  } catch (e) {
+    throw { mensaje: "No se pudo conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo." };
+  }
+  let data;
+  try { data = await res.json(); } catch (e) { data = null; }
+  if (!res.ok || !data || data.error) {
+    throw { mensaje: (data && data.error) || "Algo ha fallado generando el contenido. Inténtalo de nuevo." };
+  }
+  return data;
+}
+
+/* ---------------------------------- Componentes pequeños ---------------------------------- */
+function Spinner({ size = 16, className = "" }) {
+  return <span className={"inline-block animate-spin " + className}>{Ico("loader", { size, strokeWidth: 2.5 })}</span>;
+}
+
+function Boton({ children, onClick, variant = "primary", className = "", disabled, type = "button", title }) {
+  const base = "inline-flex items-center justify-center gap-1.5 rounded-xl font-medium transition active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100";
+  const variants = {
+    primary: "bg-sage-600 text-white hover:bg-sage-700 px-4 py-2.5",
+    outline: "border border-sage-300 text-sage-700 hover:bg-sage-50 px-3 py-2",
+    ghost: "text-stone-500 hover:bg-stone-100 px-2 py-2",
+    terracotta: "bg-terracotta-500 text-white hover:bg-terracotta-600 px-4 py-2.5",
+    subtle: "bg-sage-50 text-sage-700 hover:bg-sage-100 px-3 py-2"
+  };
+  return (
+    <button type={type} title={title} onClick={onClick} disabled={disabled} className={base + " " + variants[variant] + " " + className}>
+      {children}
+    </button>
+  );
+}
+
+function Chip({ selected, onClick, children }) {
+  return (
+    <button type="button" onClick={onClick}
+      className={"px-3 py-1.5 rounded-full text-sm border transition " + (selected ? "bg-sage-600 border-sage-600 text-white" : "bg-white border-stone-200 text-stone-600 hover:border-sage-300")}>
+      {children}
+    </button>
+  );
+}
+
+function Toast({ mensaje }) {
+  if (!mensaje) return null;
+  return (
+    <div className="fixed bottom-20 left-1/2 -translate-x-1/2 bg-stone-800 text-white text-sm px-4 py-2 rounded-full shadow-lg z-50 animate-fadein">
+      {mensaje}
+    </div>
+  );
+}
+
+/* ---------------------------------- Panel de configuración ---------------------------------- */
+function PanelConfiguracion({ settings, setSettings, onGenerar, generando, error, onReintentar }) {
+  const [abierto, setAbierto] = useState(true);
+
+  function actualizar(campo, valor) { setSettings(s => ({ ...s, [campo]: valor })); }
+  function togglePreferencia(p) {
+    setSettings(s => ({ ...s, preferencias: s.preferencias.includes(p) ? s.preferencias.filter(x => x !== p) : [...s.preferencias, p] }));
+  }
+
+  return (
+    <div className="bg-white rounded-2xl shadow-sm border border-stone-100 overflow-hidden">
+      <button onClick={() => setAbierto(a => !a)} className="w-full flex items-center justify-between px-4 py-3.5">
+        <span className="flex items-center gap-2 font-semibold text-stone-700">
+          {Ico("settings", { size: 18, className: "text-sage-600" })} Configuración del menú
+        </span>
+        {Ico(abierto ? "chevronUp" : "chevronDown", { size: 18, className: "text-stone-400" })}
+      </button>
+
+      {abierto && (
+        <div className="px-4 pb-4 space-y-4 animate-fadein">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs font-medium text-stone-500 mb-1 block">Comensales</label>
+              <div className="flex items-center gap-2 bg-stone-50 rounded-xl px-2 py-1.5">
+                <button onClick={() => actualizar("comensales", Math.max(1, settings.comensales - 1))} className="p-1.5 rounded-lg hover:bg-white text-sage-700">{Ico("minus", { size: 16 })}</button>
+                <span className="flex-1 text-center font-semibold">{settings.comensales}</span>
+                <button onClick={() => actualizar("comensales", Math.min(6, settings.comensales + 1))} className="p-1.5 rounded-lg hover:bg-white text-sage-700">{Ico("plus", { size: 16 })}</button>
+              </div>
+            </div>
+            <div>
+              <label className="text-xs font-medium text-stone-500 mb-1 block">Presupuesto semanal (€)</label>
+              <input type="number" min="0" value={settings.presupuesto}
+                onChange={e => actualizar("presupuesto", Number(e.target.value))}
+                className="w-full bg-stone-50 rounded-xl px-3 py-2 font-semibold text-center focus:outline-none focus:ring-2 focus:ring-sage-300" />
+            </div>
+          </div>
+
+          <div>
+            <label className="text-xs font-medium text-stone-500 mb-1.5 block">Tiempo máximo entre semana</label>
+            <div className="flex gap-2">
+              {[["15", "15 min"], ["30", "30 min"], ["45+", "45+ min"]].map(([val, label]) => (
+                <button key={val} onClick={() => actualizar("tiempoMax", val)}
+                  className={"flex-1 py-2 rounded-xl text-sm font-medium border transition " + (settings.tiempoMax === val ? "bg-sage-600 border-sage-600 text-white" : "bg-white border-stone-200 text-stone-600")}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="text-xs font-medium text-stone-500 mb-1.5 block">Preferencias y restricciones</label>
+            <div className="flex flex-wrap gap-2">
+              {PREFERENCIAS_DISPONIBLES.map(p => (
+                <Chip key={p} selected={settings.preferencias.includes(p)} onClick={() => togglePreferencia(p)}>{p}</Chip>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="text-xs font-medium text-stone-500 mb-1.5 block">¿Qué tienes ya en la nevera o despensa?</label>
+            <textarea value={settings.nevera} onChange={e => actualizar("nevera", e.target.value)} rows={2}
+              placeholder="ej. medio calabacín, 4 huevos, arroz, pechuga de pollo"
+              className="w-full bg-stone-50 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sage-300 resize-none" />
+          </div>
+
+          <label className="flex items-center gap-2 cursor-pointer select-none">
+            <input type="checkbox" checked={settings.incluirDesayunos} onChange={e => actualizar("incluirDesayunos", e.target.checked)}
+              className="w-4 h-4 accent-sage-600" />
+            <span className="text-sm text-stone-600">Incluir desayunos</span>
+          </label>
+
+          {error && (
+            <div className="flex items-center justify-between gap-2 bg-red-50 text-red-700 text-sm rounded-xl px-3 py-2.5">
+              <span className="flex items-center gap-2">{Ico("alert", { size: 16, className: "shrink-0" })}{error}</span>
+              <button onClick={onReintentar} className="font-semibold underline shrink-0">Reintentar</button>
+            </div>
+          )}
+
+          <Boton onClick={onGenerar} disabled={generando} className="w-full">
+            {generando ? <><Spinner /> Generando menú...</> : <>{Ico("sparkle", { size: 17 })} Generar Menú Semanal con IA</>}
+          </Boton>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------------------------------- Tarjeta de plato ---------------------------------- */
+function TarjetaPlato({ etiqueta, plato, onVerReceta, onCambiar, cambiando }) {
+  return (
+    <div className="bg-white rounded-xl border border-stone-100 p-3.5">
+      <div className="flex items-center justify-between mb-1.5">
+        <span className="text-[11px] font-semibold uppercase tracking-wide text-terracotta-500">{etiqueta}</span>
+        <button onClick={onCambiar} disabled={cambiando} title="Cambiar plato" className="text-stone-400 hover:text-sage-600 disabled:opacity-50 p-1 -m-1">
+          {cambiando ? <Spinner size={15} /> : Ico("refresh", { size: 15 })}
+        </button>
+      </div>
+      <button onClick={onVerReceta} className="text-left w-full">
+        <p className="font-semibold text-stone-800 leading-snug mb-1.5">{plato.nombre}</p>
+      </button>
+      <div className="flex items-center gap-3 text-xs text-stone-500 mb-2">
+        <span className="flex items-center gap-1">{Ico("clock", { size: 13 })}{plato.tiempo} min</span>
+        <span className="flex items-center gap-1">{Ico("coin", { size: 13 })}{Number(plato.coste).toFixed(2)} €/ración</span>
+      </div>
+      {plato.aprovecha && (
+        <span className="inline-flex items-center gap-1 bg-sage-50 text-sage-700 text-[11px] font-medium px-2 py-1 rounded-full mb-2">
+          {Ico("leaf", { size: 11 })} {plato.aprovecha}
+        </span>
+      )}
+      <button onClick={onVerReceta} className="flex items-center gap-1.5 text-sm font-medium text-sage-700 mt-1">
+        {Ico("book", { size: 14 })} Ver receta
+      </button>
+    </div>
+  );
+}
+
+/* ---------------------------------- Vista: Menú semanal ---------------------------------- */
+function VistaMenu({ menu, onVerReceta, onCambiarPlato, cambiosEnCurso }) {
+  return (
+    <div className="space-y-3 pb-4">
+      {menu.dias.map((dia, idx) => (
+        <div key={dia.dia} className="bg-cream rounded-2xl">
+          <div className="flex items-center gap-2 px-1 pb-2 pt-1">
+            {Ico("calendar", { size: 15, className: "text-sage-500" })}
+            <h3 className="font-bold text-stone-700">{dia.dia}</h3>
+          </div>
+          <div className={"grid gap-2.5 " + (dia.desayuno ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-1 sm:grid-cols-2")}>
+            {dia.desayuno && (
+              <TarjetaPlato etiqueta="Desayuno" plato={dia.desayuno}
+                onVerReceta={() => onVerReceta(idx, "desayuno", dia.desayuno.nombre)}
+                onCambiar={() => onCambiarPlato(idx, "desayuno")}
+                cambiando={cambiosEnCurso[idx + "-desayuno"]} />
+            )}
+            <TarjetaPlato etiqueta="Comida" plato={dia.comida}
+              onVerReceta={() => onVerReceta(idx, "comida", dia.comida.nombre)}
+              onCambiar={() => onCambiarPlato(idx, "comida")}
+              cambiando={cambiosEnCurso[idx + "-comida"]} />
+            <TarjetaPlato etiqueta="Cena" plato={dia.cena}
+              onVerReceta={() => onVerReceta(idx, "cena", dia.cena.nombre)}
+              onCambiar={() => onCambiarPlato(idx, "cena")}
+              cambiando={cambiosEnCurso[idx + "-cena"]} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ---------------------------------- Modal de receta ---------------------------------- */
+function ModalReceta({ abierto, onCerrar, receta, cargando, error, onReintentar, modoCocina, setModoCocina }) {
+  if (!abierto) return null;
+  return (
+    <div className="fixed inset-0 bg-black/40 z-50 flex items-end sm:items-center sm:justify-center">
+      <div className="bg-white w-full sm:max-w-lg sm:rounded-2xl rounded-t-3xl max-h-[88vh] overflow-y-auto no-scrollbar animate-slideup">
+        <div className="sticky top-0 bg-white flex items-center justify-between px-4 py-3 border-b border-stone-100 z-10">
+          <h2 className="font-bold text-stone-800 pr-2 line-clamp-1">{receta ? receta.nombre : "Receta"}</h2>
+          <div className="flex items-center gap-1 shrink-0">
+            {receta && (
+              <button onClick={() => setModoCocina(m => !m)}
+                className={"flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-lg " + (modoCocina ? "bg-sage-600 text-white" : "bg-sage-50 text-sage-700")}>
+                {Ico("eye", { size: 14 })} Modo Cocina
+              </button>
+            )}
+            <button onClick={onCerrar} className="p-2 text-stone-400 hover:text-stone-600">{Ico("x", { size: 18 })}</button>
+          </div>
+        </div>
+
+        <div className={"px-4 py-4 " + (modoCocina ? "text-lg leading-relaxed" : "text-sm")}>
+          {cargando && (
+            <div className="flex flex-col items-center justify-center py-14 text-stone-500 gap-3">
+              <Spinner size={28} />
+              <p>Generando receta con IA...</p>
+            </div>
+          )}
+
+          {!cargando && error && (
+            <div className="flex flex-col items-center gap-3 py-10 text-center">
+              {Ico("alert", { size: 24, className: "text-red-400" })}
+              <p className="text-stone-600 text-sm">{error}</p>
+              <Boton onClick={onReintentar} variant="outline">Reintentar</Boton>
+            </div>
+          )}
+
+          {!cargando && !error && receta && (
+            <div className="space-y-5">
+              <div className="flex flex-wrap gap-3 text-stone-500">
+                <span className={"flex items-center gap-1 " + (modoCocina ? "text-base" : "text-xs")}>{Ico("clock", { size: modoCocina ? 16 : 13 })} Prep: {receta.tiempoPrepActivo} min</span>
+                <span className={"flex items-center gap-1 " + (modoCocina ? "text-base" : "text-xs")}>{Ico("clock", { size: modoCocina ? 16 : 13 })} Cocción: {receta.tiempoCoccion} min</span>
+                <span className={"flex items-center gap-1 " + (modoCocina ? "text-base" : "text-xs")}>{Ico("chefHat", { size: modoCocina ? 16 : 13 })} {receta.comensales} comensal{receta.comensales > 1 ? "es" : ""}</span>
+              </div>
+
+              {receta.utensilios && receta.utensilios.length > 0 && (
+                <div>
+                  <h3 className="font-semibold text-stone-700 mb-1.5">Utensilios</h3>
+                  <div className="flex flex-wrap gap-1.5">
+                    {receta.utensilios.map((u, i) => <span key={i} className="bg-stone-100 text-stone-600 px-2.5 py-1 rounded-full text-xs">{u}</span>)}
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <h3 className="font-semibold text-stone-700 mb-2">Ingredientes</h3>
+                <ul className="space-y-1.5">
+                  {receta.ingredientes.map((ing, i) => (
+                    <li key={i} className="flex justify-between gap-3 border-b border-dashed border-stone-100 pb-1.5">
+                      <span>{ing.nombre}</span><span className="font-medium text-stone-700 shrink-0">{ing.cantidad}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div>
+                <h3 className="font-semibold text-stone-700 mb-2">Preparación</h3>
+                <ol className="space-y-2.5">
+                  {receta.pasos.map((paso, i) => (
+                    <li key={i} className={"flex gap-3 rounded-xl " + (modoCocina ? "bg-stone-50 px-3 py-3" : "")}>
+                      <span className="shrink-0 w-6 h-6 rounded-full bg-sage-600 text-white text-xs font-bold flex items-center justify-center">{i + 1}</span>
+                      <span className="pt-0.5">{paso}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+
+              {receta.consejo && (
+                <div className="bg-terracotta-50 text-terracotta-700 rounded-xl px-3.5 py-3 flex gap-2">
+                  {Ico("sparkle", { size: 16, className: "shrink-0 mt-0.5" })}
+                  <p>{receta.consejo}</p>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------------------------- Vista: Lista de la compra ---------------------------------- */
+function VistaLista({ listaCompra, comprados, onToggle, onCopiar }) {
+  const itemsAComprar = useMemo(() => listaCompra.flatMap(s => s.items.filter(it => !it.yaEnCasa).map(it => ({ ...it, seccion: s.seccion }))), [listaCompra]);
+  const itemsEnCasa = useMemo(() => listaCompra.flatMap(s => s.items.filter(it => it.yaEnCasa).map(it => ({ ...it, seccion: s.seccion }))), [listaCompra]);
+  const totalComprados = itemsAComprar.filter(it => comprados[it.seccion + "|" + it.nombre]).length;
+  const pct = itemsAComprar.length ? Math.round((totalComprados / itemsAComprar.length) * 100) : 0;
+
+  return (
+    <div className="space-y-4 pb-4">
+      <div className="bg-white rounded-2xl border border-stone-100 p-4">
+        <div className="flex items-center justify-between mb-2">
+          <span className="font-semibold text-stone-700">Progreso de la compra</span>
+          <span className="text-sm text-sage-700 font-semibold">{totalComprados}/{itemsAComprar.length}</span>
+        </div>
+        <div className="h-2 bg-stone-100 rounded-full overflow-hidden">
+          <div className="h-full bg-sage-500 transition-all" style={{ width: pct + "%" }} />
+        </div>
+        <Boton onClick={onCopiar} variant="subtle" className="w-full mt-3">
+          {Ico("whatsapp", { size: 16 })} Copiar lista para WhatsApp / Notas
+        </Boton>
+      </div>
+
+      {itemsEnCasa.length > 0 && (
+        <div className="bg-white rounded-2xl border border-stone-100 p-4">
+          <h3 className="text-sm font-semibold text-stone-500 mb-2 flex items-center gap-1.5">{Ico("check", { size: 14, className: "text-sage-500" })} Ya tienes en casa</h3>
+          <ul className="space-y-1.5">
+            {itemsEnCasa.map((it, i) => (
+              <li key={i} className="flex justify-between text-sm text-stone-400 line-through decoration-stone-300">
+                <span>{it.nombre}</span><span>{it.cantidad}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {listaCompra.map(seccion => {
+        const items = seccion.items.filter(it => !it.yaEnCasa);
+        if (!items.length) return null;
+        return (
+          <div key={seccion.seccion} className="bg-white rounded-2xl border border-stone-100 p-4">
+            <h3 className="font-semibold text-stone-700 mb-2.5 flex items-center gap-1.5">
+              <span>{SECCION_EMOJI[seccion.seccion] || "🛒"}</span>{seccion.seccion}
+            </h3>
+            <ul className="space-y-2.5">
+              {items.map((it, i) => {
+                const key = seccion.seccion + "|" + it.nombre;
+                const marcado = !!comprados[key];
+                return (
+                  <li key={i} onClick={() => onToggle(key)} className="flex items-center gap-3 cursor-pointer select-none">
+                    <span className={"w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 " + (marcado ? "bg-sage-600 border-sage-600" : "border-stone-300")}>
+                      {marcado && Ico("check", { size: 12, className: "text-white", strokeWidth: 3 })}
+                    </span>
+                    <span className={"flex-1 " + (marcado ? "line-through text-stone-400" : "text-stone-700")}>{it.nombre}</span>
+                    <span className={"text-sm shrink-0 " + (marcado ? "text-stone-300" : "text-stone-500")}>{it.cantidad}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ---------------------------------- Modal Guardar / Cargar ---------------------------------- */
+function ModalGuardarCargar({ abierto, onCerrar, estado, onCargar, onToast }) {
+  const [texto, setTexto] = useState("");
+  useEffect(() => { if (abierto) setTexto(JSON.stringify(estado, null, 2)); }, [abierto]);
+  if (!abierto) return null;
+
+  function copiar() {
+    navigator.clipboard.writeText(texto).then(() => onToast("Copia guardada en el portapapeles ✅")).catch(() => onToast("No se pudo copiar"));
+  }
+  function cargar() {
+    try {
+      const parsed = JSON.parse(texto);
+      onCargar(parsed);
+      onToast("Planificación cargada ✅");
+      onCerrar();
+    } catch (e) {
+      onToast("El texto pegado no es un JSON válido");
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 bg-black/40 z-50 flex items-end sm:items-center sm:justify-center">
+      <div className="bg-white w-full sm:max-w-lg sm:rounded-2xl rounded-t-3xl max-h-[85vh] overflow-y-auto animate-slideup">
+        <div className="sticky top-0 bg-white flex items-center justify-between px-4 py-3 border-b border-stone-100">
+          <h2 className="font-bold text-stone-800 flex items-center gap-2">{Ico("save", { size: 17, className: "text-sage-600" })} Guardar / Cargar copia</h2>
+          <button onClick={onCerrar} className="p-2 text-stone-400">{Ico("x", { size: 18 })}</button>
+        </div>
+        <div className="p-4 space-y-3">
+          <p className="text-sm text-stone-500">Copia este texto para guardar tu planificación, o pega aquí una copia anterior para cargarla.</p>
+          <textarea value={texto} onChange={e => setTexto(e.target.value)} rows={10}
+            className="w-full bg-stone-50 rounded-xl px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-sage-300" />
+          <div className="flex gap-2">
+            <Boton onClick={copiar} variant="outline" className="flex-1">{Ico("copy", { size: 15 })} Copiar</Boton>
+            <Boton onClick={cargar} variant="primary" className="flex-1">Cargar desde este texto</Boton>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------------------------- App principal ---------------------------------- */
+function App() {
+  const [estado, setEstado] = useState(cargarEstado);
+  const [tab, setTab] = useState("menu");
+  const [modalGuardar, setModalGuardar] = useState(false);
+  const [toast, setToast] = useState("");
+  const [generandoMenu, setGenerandoMenu] = useState(false);
+  const [errorMenu, setErrorMenu] = useState("");
+  const [cambiosEnCurso, setCambiosEnCurso] = useState({});
+  const [recetaAbierta, setRecetaAbierta] = useState(null); // {idx, tipo, nombre}
+  const [recetaCargando, setRecetaCargando] = useState(false);
+  const [recetaError, setRecetaError] = useState("");
+  const [modoCocina, setModoCocina] = useState(false);
+
+  useEffect(() => { guardarEstado(estado); }, [estado]);
+
+  function mostrarToast(msg) { setToast(msg); setTimeout(() => setToast(""), 2200); }
+
+  function setSettings(actualizador) {
+    setEstado(e => ({ ...e, settings: typeof actualizador === "function" ? actualizador(e.settings) : actualizador }));
+  }
+
+  async function generarMenu() {
+    setGenerandoMenu(true); setErrorMenu("");
+    try {
+      const data = await llamarIA("/api/generar-menu", estado.settings);
+      if (!data || !Array.isArray(data.dias) || data.dias.length !== 7) throw { mensaje: "La IA no devolvió un menú válido. Inténtalo de nuevo." };
+      setEstado(e => ({ ...e, menu: { dias: data.dias, listaCompra: data.listaCompra || [] }, recetas: {}, comprados: {} }));
+      mostrarToast("Menú generado ✅");
+    } catch (err) {
+      setErrorMenu(err.mensaje || "Algo ha fallado generando el menú. Inténtalo de nuevo.");
+    } finally {
+      setGenerandoMenu(false);
+    }
+  }
+
+  async function cambiarPlato(diaIdx, tipoComida) {
+    const key = diaIdx + "-" + tipoComida;
+    setCambiosEnCurso(c => ({ ...c, [key]: true }));
+    try {
+      const nuevo = await llamarIA("/api/cambiar-plato", { settings: estado.settings, menu: estado.menu, diaIdx, tipoComida });
+      if (!nuevo || !nuevo.nombre) throw { mensaje: "No se pudo generar el nuevo plato." };
+      setEstado(e => {
+        const dias = e.menu.dias.map((d, i) => i === diaIdx ? { ...d, [tipoComida]: { nombre: nuevo.nombre, tiempo: nuevo.tiempo, coste: nuevo.coste, aprovecha: nuevo.aprovecha || null } } : d);
+        const recetas = { ...e.recetas };
+        delete recetas[key];
+        return { ...e, menu: { ...e.menu, dias }, recetas };
+      });
+      mostrarToast("Plato actualizado ✅");
+    } catch (err) {
+      mostrarToast(err.mensaje || "No se pudo cambiar el plato.");
+    } finally {
+      setCambiosEnCurso(c => { const c2 = { ...c }; delete c2[key]; return c2; });
+    }
+  }
+
+  async function abrirReceta(diaIdx, tipo, nombre) {
+    setRecetaAbierta({ idx: diaIdx, tipo, nombre });
+    setModoCocina(false);
+    setRecetaError("");
+    const key = diaIdx + "-" + tipo;
+    const cacheada = estado.recetas[key];
+    if (cacheada && cacheada.nombre === nombre) return; // ya está en caché
+    await generarReceta(diaIdx, tipo, nombre);
+  }
+
+  async function generarReceta(diaIdx, tipo, nombre) {
+    setRecetaCargando(true); setRecetaError("");
+    try {
+      const data = await llamarIA("/api/receta", { nombre, comensales: estado.settings.comensales });
+      if (!data || !Array.isArray(data.ingredientes) || !Array.isArray(data.pasos)) throw { mensaje: "La IA no devolvió una receta válida." };
+      const receta = { ...data, nombre, comensales: estado.settings.comensales };
+      const key = diaIdx + "-" + tipo;
+      setEstado(e => ({ ...e, recetas: { ...e.recetas, [key]: receta } }));
+    } catch (err) {
+      setRecetaError(err.mensaje || "No se pudo generar la receta.");
+    } finally {
+      setRecetaCargando(false);
+    }
+  }
+
+  function cerrarReceta() { setRecetaAbierta(null); setRecetaError(""); }
+
+  function toggleComprado(key) {
+    setEstado(e => ({ ...e, comprados: { ...e.comprados, [key]: !e.comprados[key] } }));
+  }
+
+  function copiarLista() {
+    let texto = "🛒 *Lista de la compra - MenúFácil IA*\n\n";
+    estado.menu.listaCompra.forEach(seccion => {
+      const items = seccion.items.filter(it => !it.yaEnCasa);
+      if (!items.length) return;
+      texto += (SECCION_EMOJI[seccion.seccion] || "🛒") + " *" + seccion.seccion + "*\n";
+      items.forEach(it => {
+        const marcado = estado.comprados[seccion.seccion + "|" + it.nombre];
+        texto += (marcado ? "✅ " : "◻️ ") + it.nombre + (it.cantidad ? " - " + it.cantidad : "") + "\n";
+      });
+      texto += "\n";
+    });
+    const yaEnCasa = estado.menu.listaCompra.flatMap(s => s.items.filter(it => it.yaEnCasa));
+    if (yaEnCasa.length) {
+      texto += "🏠 *Ya tienes en casa*\n";
+      yaEnCasa.forEach(it => { texto += "• " + it.nombre + (it.cantidad ? " - " + it.cantidad : "") + "\n"; });
+    }
+    navigator.clipboard.writeText(texto).then(() => mostrarToast("Lista copiada ✅")).catch(() => mostrarToast("No se pudo copiar"));
+  }
+
+  function cargarCopia(nuevoEstado) {
+    setEstado(e => ({ ...estadoInicial(), ...e, ...nuevoEstado }));
+  }
+
+  const recetaActual = recetaAbierta ? estado.recetas[recetaAbierta.idx + "-" + recetaAbierta.tipo] : null;
+
+  return (
+    <div className="min-h-screen bg-cream pb-24">
+      <header className="sticky top-0 bg-cream/95 backdrop-blur z-30 px-4 pt-4 pb-3 border-b border-stone-200/60">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="w-9 h-9 rounded-xl bg-sage-600 text-white flex items-center justify-center">{Ico("chefHat", { size: 19 })}</div>
+            <div>
+              <h1 className="font-bold text-stone-800 leading-tight">MenúFácil IA</h1>
+              <p className="text-[11px] text-stone-400 leading-tight">Planificador semanal + lista inteligente</p>
+            </div>
+          </div>
+          <button onClick={() => setModalGuardar(true)} title="Guardar / Cargar copia (JSON)" className="p-2.5 rounded-xl bg-white border border-stone-200 text-stone-500 hover:text-sage-600">
+            {Ico("save", { size: 17 })}
+          </button>
+        </div>
+      </header>
+
+      <main className="px-4 pt-4 max-w-xl mx-auto">
+        <div className="mb-4">
+          <PanelConfiguracion settings={estado.settings} setSettings={setSettings} onGenerar={generarMenu}
+            generando={generandoMenu} error={errorMenu} onReintentar={generarMenu} />
+        </div>
+
+        {tab === "menu" ? (
+          <VistaMenu menu={estado.menu} onVerReceta={abrirReceta} onCambiarPlato={cambiarPlato} cambiosEnCurso={cambiosEnCurso} />
+        ) : (
+          <VistaLista listaCompra={estado.menu.listaCompra} comprados={estado.comprados} onToggle={toggleComprado} onCopiar={copiarLista} />
+        )}
+      </main>
+
+      <nav className="fixed bottom-0 inset-x-0 bg-white border-t border-stone-200 flex z-40 pb-[env(safe-area-inset-bottom)]">
+        <button onClick={() => setTab("menu")} className={"flex-1 flex flex-col items-center gap-0.5 py-2.5 " + (tab === "menu" ? "text-sage-700" : "text-stone-400")}>
+          {Ico("utensils", { size: 20 })}<span className="text-[11px] font-medium">Menú semanal</span>
+        </button>
+        <button onClick={() => setTab("lista")} className={"flex-1 flex flex-col items-center gap-0.5 py-2.5 relative " + (tab === "lista" ? "text-sage-700" : "text-stone-400")}>
+          {Ico("cart", { size: 20 })}<span className="text-[11px] font-medium">Lista de la compra</span>
+        </button>
+      </nav>
+
+      <ModalReceta abierto={!!recetaAbierta} onCerrar={cerrarReceta} receta={recetaActual} cargando={recetaCargando}
+        error={recetaError} onReintentar={() => recetaAbierta && generarReceta(recetaAbierta.idx, recetaAbierta.tipo, recetaAbierta.nombre)}
+        modoCocina={modoCocina} setModoCocina={setModoCocina} />
+
+      <ModalGuardarCargar abierto={modalGuardar} onCerrar={() => setModalGuardar(false)} estado={estado} onCargar={cargarCopia} onToast={mostrarToast} />
+
+      <Toast mensaje={toast} />
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "name": "menufacil-ia",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Planificador semanal de comidas con IA (frontend estático + funciones serverless en Vercel)",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.32.0"
+  }
+}
